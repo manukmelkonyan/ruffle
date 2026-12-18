@@ -555,6 +555,9 @@ impl<'gc> Class<'gc> {
         self.load_instance_traits(activation, unit, class_index)?;
         c_class.load_class_traits(activation, unit, class_index)?;
 
+        #[cfg(feature = "replay_capture")]
+        crate::avm2::replay_capture::register_class(activation, self, c_class);
+
         Ok(())
     }
 

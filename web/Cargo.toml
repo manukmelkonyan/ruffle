@@ -22,6 +22,7 @@ default = ["canvas", "console_error_panic_hook", "webgl", "wgpu-webgl", "webgpu"
 # core features
 avm2_debug = ["ruffle_core/avm2_debug"]
 bitmap_draw_supersampling = ["ruffle_core/bitmap_draw_supersampling"]
+replay_capture = ["ruffle_core/replay_capture"]
 lzma = ["ruffle_core/lzma"]
 jpegxr = ["ruffle_core/jpegxr"]
 
@@ -70,7 +71,7 @@ features = ["audio", "mp3", "aac", "nellymoser", "default_compatibility_rules", 
 workspace = true
 features = [
     "AddEventListenerOptions", "AudioBuffer", "AudioBufferSourceNode", "AudioContext", "AudioContextOptions",
-    "AudioDestinationNode", "AudioNode", "AudioParam", "Blob", "BlobPropertyBag",
+    "AudioDestinationNode", "AudioNode", "AudioParam", "Blob", "BlobPropertyBag", "console",
     "ChannelMergerNode", "ChannelSplitterNode", "ClipboardEvent", "DataTransfer", "Element", "ErrorEvent",
     "EventTarget", "GainNode", "Headers", "HtmlCanvasElement", "HtmlDocument", "HtmlElement", "HtmlFormElement",
     "HtmlInputElement", "HtmlTextAreaElement", "KeyboardEvent", "Location", "PageTransitionEvent", "PointerEvent",

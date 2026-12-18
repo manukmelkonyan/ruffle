@@ -62,6 +62,8 @@ pub mod property;
 mod property_map;
 mod qname;
 mod regexp;
+#[cfg(feature = "replay_capture")]
+pub mod replay_capture;
 mod scope;
 pub mod script;
 #[cfg(feature = "known_stubs")]
@@ -156,6 +158,9 @@ pub struct Avm2<'gc> {
     /// dispatched yet.
     pub pending_worker_updates: Vec<WorkerObject<'gc>>,
 
+    #[cfg(feature = "replay_capture")]
+    pub replay_capture_method: Option<Method<'gc>>,
+
     /// Pre-created known namespaces.
     namespaces: Gc<'gc, CommonNamespaces<'gc>>,
 
@@ -227,6 +232,8 @@ impl<'gc> Avm2<'gc> {
             toplevel_global_object: None,
             current_worker: None,
             pending_worker_updates: Vec::new(),
+            #[cfg(feature = "replay_capture")]
+            replay_capture_method: None,
 
             namespaces: Gc::new(mc, namespaces),
 

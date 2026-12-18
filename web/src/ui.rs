@@ -408,6 +408,27 @@ impl UiBackend for WebUiBackend {
         }))
     }
 
+    fn save_debug_capture(&mut self, file_name: &str, data: &[u8]) {
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        // Kept on the frame's window too, in case the browser blocks the download.
+        let _ = js_sys::Reflect::set(&window, &"__ruffleCapture".into(), &Uint8Array::from(data));
+        let result = download_as_file(Some(file_name), data);
+        web_sys::console::log_1(
+            &format!(
+                "[ruffle] captured {} bytes as {file_name} ({}); also in window.__ruffleCapture",
+                data.len(),
+                if result.is_ok() {
+                    "download started"
+                } else {
+                    "download failed"
+                },
+            )
+            .into(),
+        );
+    }
+
     fn close_file_dialog(&mut self) {
         self.dialog_open = false;
     }

@@ -181,6 +181,9 @@ pub trait UiBackend: Any {
         title: String,
     ) -> Option<DialogResultFuture>;
 
+    /// Hand bytes captured for debugging to the user, without a dialog.
+    fn save_debug_capture(&mut self, _file_name: &str, _data: &[u8]) {}
+
     /// Mark that any previously open dialog has been closed
     fn close_file_dialog(&mut self);
 }

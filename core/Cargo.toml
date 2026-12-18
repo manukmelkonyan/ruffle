@@ -85,6 +85,8 @@ avm2_debug = []
 # Anti-alias `BitmapData.draw()` of display objects at MEDIUM/HIGH/BEST quality by
 # supersampling on an ordered 2x2/4x4 grid, like Flash, instead of using MSAA.
 bitmap_draw_supersampling = []
+# Hands the file passed to Wormix's `ReplayLauncher.play` to the UI backend (a download on web).
+replay_capture = []
 tracy_avm = ["dep:tracy-client"]
 timeline_debug = []
 mp3 = ["symphonia", "symphonia/mp3"]
