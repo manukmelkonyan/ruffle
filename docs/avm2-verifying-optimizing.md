@@ -465,8 +465,11 @@ This pass introduces the `StoreLocal` op when it would be faster to use it.
 `StoreLocal` stores a value into a local register without popping it from the
 stack.
 
-The pass performs five major optimizations:
+The pass performs six major optimizations:
 
+- Elimination of `NewFunction` + `Pop` pairs, as creating a closure that is
+  immediately discarded has no observable effect (this is done first, since
+  `NewFunction` reads the scope stack and would otherwise block the next one)
 - Elimination of `PushScope` when the method never reads from the scope stack
 - Elimination of pure push + pop pairs, such as the aforementioned `GetLocal` + `Pop`
 - Elimination of `CoerceB` before `IfTrue`, `IfFalse`, and `Not`, as it's redundant

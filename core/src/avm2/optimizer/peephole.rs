@@ -19,6 +19,44 @@ pub fn preprocess_peephole(ops: &[Cell<Op<'_>>]) {
     }
 }
 
+/// A peephole optimizer to run after type-aware optimizations, and before the
+/// scope removal peephole pass. This should be called on the entire code slice.
+///
+/// This pass removes `NewFunction` ops whose result is immediately discarded.
+/// Creating a function object has no side effects besides the allocation, but
+/// it captures the scope stack, which would prevent the scope removal pass
+/// from running. This must run after the type-aware pass, which associates
+/// the function's method as freestanding and may throw a VerifyError doing so.
+pub fn discarded_closure_removal_peephole(ops: &[Cell<Op<'_>>], jump_targets: &HashSet<usize>) {
+    let mut last_op: Option<&Cell<Op<'_>>> = None;
+
+    for (i, current_op) in ops.iter().enumerate() {
+        if jump_targets.contains(&i) {
+            last_op = None;
+        }
+
+        if let Some(last_op) = last_op
+            && matches!(last_op.get(), Op::NewFunction { .. })
+        {
+            match current_op.get() {
+                Op::Pop => {
+                    last_op.set(Op::Nop);
+                    current_op.set(Op::Nop);
+                }
+                Op::PopJump { offset } => {
+                    last_op.set(Op::Nop);
+                    current_op.set(Op::Jump { offset });
+                }
+                _ => {}
+            }
+        }
+
+        if !current_op.get().is_nop() {
+            last_op = Some(current_op);
+        }
+    }
+}
+
 /// A peephole optimizer to run after type-aware optimizations. This should be
 /// called on the entire code slice.
 ///

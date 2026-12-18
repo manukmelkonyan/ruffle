@@ -1,0 +1,34 @@
+// discardOnly
+5
+// noScopeReads
+20
+// staticDiscard
+static 3
+// withScope
+a,2
+// capturingClosure
+7
+// useArguments
+2 7 seven
+// tryCatch
+start try noerror finally
+start try catch boom 1 finally
+// inLoop
+1005
+// inBranch
+positive
+negative
+zero
+// realClosureUsed
+25
+// realClosureNoOtherScopeReads
+11
+// closureAsCondition
+truthy
+// negatedClosureAsCondition
+truthy
+// commaDiscard
+before middle after
+// logicalDiscard
+or null, and null
+or x, and x
