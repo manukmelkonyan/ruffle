@@ -85,6 +85,9 @@ avm2_debug = []
 # Anti-alias `BitmapData.draw()` of display objects at MEDIUM/HIGH/BEST quality by
 # supersampling on an ordered 2x2/4x4 grid, like Flash, instead of using MSAA.
 bitmap_draw_supersampling = []
+# Compute `Math` functions bit-identically to Flash Player 32 on macOS x86_64, instead of using
+# the host's libm.
+flash_math = []
 # Build the `rotation`/`scaleX`/`scaleY` setters' matrix in 16.16 fixed point with Flash's
 # quarter-degree sine table, instead of exact trigonometry.
 flash_matrix_precision = []

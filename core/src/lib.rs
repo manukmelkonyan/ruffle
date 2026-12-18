@@ -12,6 +12,21 @@ pub use display_object::{StageAlign, StageDisplayState, StageScaleMode};
 #[macro_use]
 extern crate num_derive;
 
+/// Resolves to Flash Player's bit-exact port of a `Math` function with the `flash_math` feature,
+/// or to the given host implementation otherwise.
+#[cfg(feature = "flash_math")]
+macro_rules! math_fn {
+    ($name:ident, $host:path) => {
+        crate::flash_math::$name
+    };
+}
+#[cfg(not(feature = "flash_math"))]
+macro_rules! math_fn {
+    ($name:ident, $host:path) => {
+        $host
+    };
+}
+
 #[macro_use]
 mod avm1;
 mod avm2;
@@ -24,6 +39,8 @@ pub mod context_menu;
 mod drawing;
 mod ecma_conversions;
 pub mod events;
+#[cfg(feature = "flash_math")]
+mod flash_math;
 pub mod focus_tracker;
 pub mod font;
 mod frame_lifecycle;
