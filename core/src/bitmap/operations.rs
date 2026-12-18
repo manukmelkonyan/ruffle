@@ -24,6 +24,8 @@ use std::cell::{Ref, RefMut};
 use swf::{BlendMode, ColorTransform, Fixed8, Rectangle, Twips};
 
 mod copy_on_cpu;
+#[cfg(feature = "bitmap_draw_supersampling")]
+mod supersampling;
 
 /// AVM1 and AVM2 have a shared set of operations they can perform on BitmapDatas.
 /// Instead of directly manipulating the BitmapData in each place, they should call
@@ -1533,6 +1535,21 @@ pub fn draw<'gc>(
             .draw_rect(swf::Color::BLACK, clip_mat);
         render_context.commands.pop_mask();
     }
+
+    #[cfg(feature = "bitmap_draw_supersampling")]
+    let quality = if let IBitmapDrawable::DisplayObject(_) = source
+        && let Some(composite) = supersampling::supersample(
+            render_context.renderer,
+            &render_context.commands,
+            quality,
+            dirty_region,
+            clip_rect,
+        ) {
+        render_context.commands = composite;
+        StageQuality::Low
+    } else {
+        quality
+    };
 
     let handle = target.bitmap_handle(render_context.gc(), render_context.renderer);
 

@@ -21,6 +21,7 @@ pub struct Descriptors {
     pub bind_layouts: BindLayouts,
     pub quad: Quad,
     copy_pipeline: Mutex<FnvHashMap<(u32, wgpu::TextureFormat), wgpu::RenderPipeline>>,
+    box_downsample_pipelines: Mutex<FnvHashMap<u32, wgpu::RenderPipeline>>,
     pub shaders: Shaders,
     pipelines: Mutex<FnvHashMap<(u32, wgpu::TextureFormat), Arc<Pipelines>>>,
     pub filters: Filters,
@@ -58,6 +59,7 @@ impl Descriptors {
             bind_layouts,
             quad,
             copy_pipeline: Default::default(),
+            box_downsample_pipelines: Default::default(),
             shaders,
             pipelines: Default::default(),
             filters,
@@ -121,6 +123,66 @@ impl Descriptors {
                             mask: !0,
                             alpha_to_coverage_enabled: false,
                         },
+                        multiview_mask: None,
+                        cache: None,
+                    })
+            })
+            .clone()
+    }
+
+    /// A pipeline averaging each `factor`×`factor` block of an `Rgba8Unorm` texture into
+    /// one pixel. Its shader is only compiled when first needed.
+    pub fn box_downsample_pipeline(&self, factor: u32) -> wgpu::RenderPipeline {
+        let mut pipelines = self
+            .box_downsample_pipelines
+            .lock()
+            .expect("Pipelines should not be already locked");
+        pipelines
+            .entry(factor)
+            .or_insert_with(|| {
+                let shader = self
+                    .device
+                    .create_shader_module(wgpu::ShaderModuleDescriptor {
+                        label: create_debug_label!("Shader box_downsample.wgsl x{factor}")
+                            .as_deref(),
+                        source: wgpu::ShaderSource::Wgsl(
+                            format!(
+                                "const factor = {factor}u;\n{}",
+                                include_str!("../shaders/box_downsample.wgsl")
+                            )
+                            .into(),
+                        ),
+                    });
+                let layout = self
+                    .device
+                    .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: create_debug_label!("Box downsample pipeline layout").as_deref(),
+                        bind_group_layouts: &[Some(&self.bind_layouts.bitmap)],
+                        immediate_size: 0,
+                    });
+                self.device
+                    .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                        label: create_debug_label!("Box downsample pipeline x{factor}").as_deref(),
+                        layout: Some(&layout),
+                        vertex: wgpu::VertexState {
+                            module: &shader,
+                            entry_point: Some("main_vertex"),
+                            buffers: &[],
+                            compilation_options: Default::default(),
+                        },
+                        fragment: Some(wgpu::FragmentState {
+                            module: &shader,
+                            entry_point: Some("main_fragment"),
+                            targets: &[Some(wgpu::ColorTargetState {
+                                format: wgpu::TextureFormat::Rgba8Unorm,
+                                blend: Some(wgpu::BlendState::REPLACE),
+                                write_mask: Default::default(),
+                            })],
+                            compilation_options: Default::default(),
+                        }),
+                        primitive: wgpu::PrimitiveState::default(),
+                        depth_stencil: None,
+                        multisample: wgpu::MultisampleState::default(),
                         multiview_mask: None,
                         cache: None,
                     })

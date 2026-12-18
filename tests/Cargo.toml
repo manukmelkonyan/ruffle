@@ -20,6 +20,7 @@ imgtests = [
     "ruffle_test_framework/ruffle_video_software",
     "ruffle_test_framework/ruffle_video_external",
 ]
+bitmap_draw_supersampling = ["ruffle_test_framework/bitmap_draw_supersampling"]
 freetype = ["ruffle_test_framework/freetype"]
 jpegxr = ["ruffle_test_framework/jpegxr"]
 lzma = ["ruffle_test_framework/lzma"]

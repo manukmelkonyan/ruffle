@@ -54,6 +54,27 @@ pub trait RenderBackend: Any {
         bounds: PixelRegion,
     ) -> Option<Box<dyn SyncHandle>>;
 
+    /// Renders `commands` into a transparent surface `factor` times larger than
+    /// `width`×`height` in each dimension, sampling every pixel once at its centre,
+    /// then averages each `factor`×`factor` block of it into one pixel of a new
+    /// `width`×`height` texture, which is returned.
+    ///
+    /// This is ordered-grid supersampling: unlike multisampling, the sample positions
+    /// don't depend on the driver. The commands must already be scaled by `factor`.
+    ///
+    /// Returns `None` if this isn't supported, or if the commands sample bitmaps
+    /// (including bitmap fills), which would then be filtered differently than when
+    /// rendered at `width`×`height`.
+    fn render_offscreen_supersampled(
+        &mut self,
+        _commands: CommandList,
+        _width: NonZeroU32,
+        _height: NonZeroU32,
+        _factor: NonZeroU32,
+    ) -> Option<BitmapHandle> {
+        None
+    }
+
     /// Applies the given filter with a `BitmapHandle` source onto a destination `BitmapHandle`.
     /// The `destination_rect` must be calculated by the caller and is assumed to be correct.
     /// Both `source_rect` and `destination_rect` must be valid (`BoundingBox::valid`).

@@ -45,6 +45,7 @@ ruffle_frontend_utils = { path = "../../frontend-utils", default-features = fals
 ], optional = true }
 
 [features]
+bitmap_draw_supersampling = ["ruffle_core/bitmap_draw_supersampling"]
 jpegxr = ["ruffle_core/jpegxr"]
 lzma = ["ruffle_core/lzma"]
 freetype = ["dep:ruffle_frontend_utils"]

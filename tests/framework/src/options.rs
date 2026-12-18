@@ -329,12 +329,15 @@ impl TestOptions {
 #[serde(default, deny_unknown_fields)]
 pub struct RequiredFeatures {
     lzma: bool,
+    bitmap_draw_supersampling: bool,
     jpegxr: bool,
 }
 
 impl RequiredFeatures {
     fn can_run(&self) -> bool {
-        (!self.lzma || cfg!(feature = "lzma")) && (!self.jpegxr || cfg!(feature = "jpegxr"))
+        (!self.lzma || cfg!(feature = "lzma"))
+            && (!self.bitmap_draw_supersampling || cfg!(feature = "bitmap_draw_supersampling"))
+            && (!self.jpegxr || cfg!(feature = "jpegxr"))
     }
 }
 

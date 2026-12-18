@@ -2,13 +2,13 @@ use crate::buffer_builder::BufferBuilder;
 use crate::buffer_pool::{BufferPool, TexturePool};
 use crate::context3d::WgpuContext3D;
 use crate::filters::FilterSource;
-use crate::mesh::{CommonGradient, Mesh, PendingDraw};
+use crate::mesh::{CommonGradient, DrawType, Mesh, PendingDraw, as_mesh};
 use crate::pixel_bender::{ShaderMode, run_pixelbender_shader_impl};
 use crate::surface::buffers::ChunkBuffers;
 use crate::surface::{LayerRef, Surface};
 use crate::target::{MaybeOwnedBuffer, TextureTarget};
 use crate::target::{RenderTargetFrame, TextureBufferInfo};
-use crate::utils::{BufferDimensions, run_copy_pipeline};
+use crate::utils::{BufferDimensions, run_box_downsample_pipeline, run_copy_pipeline};
 use crate::{
     Descriptors, Error, QueueSyncHandle, RenderTarget, SwapChainTarget, Texture, as_texture,
     format_list, get_backend_names,
@@ -21,7 +21,7 @@ use ruffle_render::backend::{RenderBackend, ShapeHandle, ViewportDimensions};
 use ruffle_render::bitmap::{
     Bitmap, BitmapFormat, BitmapHandle, BitmapSource, PixelRegion, RgbaBufRead, SyncHandle,
 };
-use ruffle_render::commands::CommandList;
+use ruffle_render::commands::{Command, CommandList};
 use ruffle_render::error::Error as BitmapError;
 use ruffle_render::filters::Filter;
 use ruffle_render::pixel_bender::{PixelBenderShader, PixelBenderShaderHandle};
@@ -851,6 +851,62 @@ impl<T: RenderTarget + 'static> RenderBackend for WgpuRenderBackend<T> {
         Some(self.make_queue_sync_handle(target, None, handle, bounds))
     }
 
+    #[instrument(level = "debug", skip_all)]
+    fn render_offscreen_supersampled(
+        &mut self,
+        commands: CommandList,
+        width: NonZeroU32,
+        height: NonZeroU32,
+        factor: NonZeroU32,
+    ) -> Option<BitmapHandle> {
+        let max_size = self.descriptors.limits.max_texture_dimension_2d;
+        let supersampled_width = width.checked_mul(factor)?.get();
+        let supersampled_height = height.checked_mul(factor)?.get();
+        if supersampled_width > max_size
+            || supersampled_height > max_size
+            || samples_bitmaps(&commands)
+        {
+            return None;
+        }
+
+        let handle = self.create_empty_texture(width, height).ok()?;
+
+        let surface = Surface::new(
+            &self.descriptors,
+            StageQuality::Low,
+            supersampled_width,
+            supersampled_height,
+            wgpu::TextureFormat::Rgba8Unorm,
+        );
+        let mut encoder = self.profiler.scope(
+            "Supersampled offscreen commands",
+            &mut self.active_frame.command_encoder,
+        );
+        let target = surface.draw_commands(
+            RenderTargetMode::FreshWithColor(wgpu::Color::TRANSPARENT),
+            &self.descriptors,
+            &self.meshes,
+            commands,
+            &mut self.active_frame.staging_belt,
+            &mut self.chunk_buffers,
+            &mut encoder,
+            LayerRef::Current,
+            &mut self.offscreen_texture_pool,
+        );
+        run_box_downsample_pipeline(
+            &self.descriptors,
+            factor.get(),
+            &as_texture(&handle).view,
+            target.color_view(),
+            &mut encoder,
+        );
+        drop(target);
+        drop(encoder);
+
+        self.active_frame.maybe_flush(&self.descriptors);
+        Some(handle)
+    }
+
     fn is_filter_supported(&self, filter: &Filter) -> bool {
         matches!(
             filter,
@@ -1246,6 +1302,29 @@ async fn request_device(
             experimental_features: wgpu::ExperimentalFeatures::disabled(),
         })
         .await
+}
+
+/// Whether any of the commands samples a bitmap: bitmap fills, `Bitmap`s, videos or Stage3D output.
+fn samples_bitmaps(commands: &CommandList) -> bool {
+    commands.commands.iter().any(|command| match command {
+        Command::RenderBitmap { .. } | Command::RenderStage3D { .. } => true,
+        Command::RenderShape { shape, .. } => as_mesh(shape)
+            .draws
+            .iter()
+            .any(|draw| matches!(draw.draw_type, DrawType::Bitmap { .. })),
+        Command::Blend(commands, _) => samples_bitmaps(commands),
+        Command::RenderAlphaMask {
+            maskee_commands,
+            mask_commands,
+        } => samples_bitmaps(maskee_commands) || samples_bitmaps(mask_commands),
+        Command::DrawRect { .. }
+        | Command::DrawLine { .. }
+        | Command::DrawLineRect { .. }
+        | Command::PushMask
+        | Command::ActivateMask
+        | Command::DeactivateMask
+        | Command::PopMask => false,
+    })
 }
 
 /// Determines how we choose our frame buffer

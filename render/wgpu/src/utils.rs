@@ -249,6 +249,54 @@ pub fn run_copy_pipeline(
     drop(render_pass);
 }
 
+/// Averages each `factor`×`factor` block of `input` into one pixel of `output`.
+pub fn run_box_downsample_pipeline(
+    descriptors: &Descriptors,
+    factor: u32,
+    output: &wgpu::TextureView,
+    input: &wgpu::TextureView,
+    encoder: &mut CommandEncoder,
+) {
+    let bind_group = descriptors
+        .device
+        .create_bind_group(&wgpu::BindGroupDescriptor {
+            layout: &descriptors.bind_layouts.bitmap,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(input),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(
+                        descriptors.bitmap_samplers.get_sampler(false, false),
+                    ),
+                },
+            ],
+            label: create_debug_label!("Box downsample bind group").as_deref(),
+        });
+
+    let pipeline = descriptors.box_downsample_pipeline(factor);
+
+    let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: create_debug_label!("Box downsample").as_deref(),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: output,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                store: wgpu::StoreOp::Store,
+            },
+            resolve_target: None,
+            depth_slice: None,
+        })],
+        ..Default::default()
+    });
+
+    render_pass.set_pipeline(&pipeline);
+    render_pass.set_bind_group(0, &bind_group, &[]);
+    render_pass.draw(0..3, 0..1);
+}
+
 #[derive(Debug)]
 pub struct SampleCountMap<T> {
     one: T,

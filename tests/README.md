@@ -169,6 +169,10 @@ filter = 'arch = "aarch64"'
 # If LZMA support is enabled in this build
 lzma = false
 
+# If `BitmapData.draw()` supersampling is enabled in this build
+# (`--features bitmap_draw_supersampling`)
+bitmap_draw_supersampling = false
+
 # If JPEG XR support is enabled in this build
 jpegxr = false
 

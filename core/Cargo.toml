@@ -82,6 +82,9 @@ version = "0.4.70"
 default = []
 lzma = ["lzma-rs", "swf/lzma"]
 avm2_debug = []
+# Anti-alias `BitmapData.draw()` of display objects at MEDIUM/HIGH/BEST quality by
+# supersampling on an ordered 2x2/4x4 grid, like Flash, instead of using MSAA.
+bitmap_draw_supersampling = []
 tracy_avm = ["dep:tracy-client"]
 timeline_debug = []
 mp3 = ["symphonia", "symphonia/mp3"]
