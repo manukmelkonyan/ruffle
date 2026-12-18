@@ -1,0 +1,5 @@
+low: anti-aliased: false
+high: anti-aliased: true
+low again: anti-aliased: false
+toggled: true,false,true,false (all consistent: true)
+final quality differs from the initial one: true

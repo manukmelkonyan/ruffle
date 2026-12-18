@@ -1,0 +1,8 @@
+  mouseLeave class=flash.events::Event target=true eventPhase=2 bubbles=false cancelable=false
+frame
+frame
+  mouseLeave class=flash.events::Event target=true eventPhase=2 bubbles=false cancelable=false
+frame
+frame
+  mouseLeave class=flash.events::Event target=true eventPhase=2 bubbles=false cancelable=false
+frame

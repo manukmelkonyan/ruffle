@@ -16,6 +16,14 @@ pub fn perform_automated_event(evt: &AutomatedEvent, player: &mut Player) {
         return;
     }
 
+    match evt {
+        AutomatedEvent::MouseLeave => player.set_mouse_in_stage(false),
+        AutomatedEvent::MouseMove { .. } | AutomatedEvent::MouseDown { .. } => {
+            player.set_mouse_in_stage(true)
+        }
+        _ => {}
+    }
+
     let handled = player.handle_event(match evt {
         AutomatedEvent::MouseDown {
             pos, btn, index, ..
@@ -48,6 +56,7 @@ pub fn perform_automated_event(evt: &AutomatedEvent, player: &mut Player) {
                 _ => panic!("MouseWheel: expected only one of 'lines' or 'pixels'"),
             },
         },
+        AutomatedEvent::MouseLeave => PlayerEvent::MouseLeave,
         AutomatedEvent::KeyDown { key } => PlayerEvent::KeyDown {
             key: automated_key_to_descriptor(*key),
         },

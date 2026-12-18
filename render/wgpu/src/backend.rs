@@ -72,6 +72,10 @@ pub struct WgpuRenderBackend<T: RenderTarget> {
     pub(crate) descriptors: Arc<Descriptors>,
     target: T,
     surface: Surface,
+    /// The stage quality requested by `set_quality`. Content may toggle the
+    /// quality many times per frame (e.g. around `BitmapData.draw` calls), so
+    /// `surface` is only recreated for it when the next frame is submitted.
+    quality: StageQuality,
     meshes: Vec<Mesh>,
     shape_tessellator: ShapeTessellator,
     // This is currently unused - we just store it to report in
@@ -270,6 +274,7 @@ impl<T: RenderTarget> WgpuRenderBackend<T> {
         Ok(Self {
             descriptors,
             target,
+            quality: surface.quality(),
             surface,
             meshes: Vec::new(),
             shape_tessellator: ShapeTessellator::new(),
@@ -447,7 +452,7 @@ impl<T: RenderTarget + 'static> RenderBackend for WgpuRenderBackend<T> {
 
         self.surface = Surface::new(
             &self.descriptors,
-            self.surface.quality(),
+            self.quality,
             width,
             height,
             self.target.format(),
@@ -506,13 +511,7 @@ impl<T: RenderTarget + 'static> RenderBackend for WgpuRenderBackend<T> {
     }
 
     fn set_quality(&mut self, quality: StageQuality) {
-        self.surface = Surface::new(
-            &self.descriptors,
-            quality,
-            self.surface.size().width,
-            self.surface.size().height,
-            self.target.format(),
-        );
+        self.quality = quality;
     }
 
     fn viewport_dimensions(&self) -> ViewportDimensions {
@@ -551,6 +550,16 @@ impl<T: RenderTarget + 'static> RenderBackend for WgpuRenderBackend<T> {
         commands: CommandList,
         cache_entries: Vec<BitmapCacheEntry>,
     ) {
+        if self.surface.quality() != self.quality {
+            self.surface = Surface::new(
+                &self.descriptors,
+                self.quality,
+                self.surface.size().width,
+                self.surface.size().height,
+                self.target.format(),
+            );
+        }
+
         let Some(frame_output) = self.target.get_next_texture() else {
             // Attempt to recreate the swap chain in this case.
             self.target.resize(

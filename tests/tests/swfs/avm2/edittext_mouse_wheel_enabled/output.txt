@@ -1,0 +1,8 @@
+enabled.mouseWheelEnabled: true
+disabled.mouseWheelEnabled: false
+enabled: mouseWheel delta=-3 scrollV=1
+disabled: mouseWheel delta=-3 scrollV=1
+enabled.scrollV=4 disabled.scrollV=1
+disabled.mouseWheelEnabled: true
+disabled: mouseWheel delta=-3 scrollV=1
+enabled.scrollV=4 disabled.scrollV=4

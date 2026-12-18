@@ -146,6 +146,10 @@ pub enum AutomatedEvent {
         pixels: Option<f64>,
     },
 
+    /// Move the mouse cursor out of the player area.
+    /// The next `MouseMove` or `MouseDown` moves it back in.
+    MouseLeave,
+
     /// Press a key
     KeyDown { key: AutomatedKey },
 

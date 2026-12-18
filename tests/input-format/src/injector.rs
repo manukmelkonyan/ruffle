@@ -101,6 +101,7 @@ impl InputInjector {
                     | AutomatedEvent::TextControl { .. }
                     | AutomatedEvent::SetClipboardText { .. }
                     | AutomatedEvent::MouseWheel { .. }
+                    | AutomatedEvent::MouseLeave
                     | AutomatedEvent::ImePreedit { .. }
                     | AutomatedEvent::ImeCommit { .. }
                     | AutomatedEvent::FocusGained

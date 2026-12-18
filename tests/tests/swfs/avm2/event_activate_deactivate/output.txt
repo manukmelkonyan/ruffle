@@ -1,0 +1,19 @@
+--
+  activate dispatcher target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  activate offStageShape target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  activate root target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  activate stage target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+--
+  deactivate dispatcher target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  deactivate offStageShape target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  deactivate root target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  deactivate stage target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+--
+  activate dispatcher target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  activate offStageShape target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  activate root target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  activate stage target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  deactivate dispatcher target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  deactivate offStageShape target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  deactivate root target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false
+  deactivate stage target=true currentTarget=true eventPhase=2 bubbles=false cancelable=false

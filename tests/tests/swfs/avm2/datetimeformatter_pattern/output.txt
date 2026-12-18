@@ -1,0 +1,42 @@
+// Custom patterns
+2005-09-06 13:05
+getDateTimePattern: yyyy-MM-dd HH:mm
+getDateStyle: custom
+getTimeStyle: custom
+2005-09-06 13:05:09
+time part: 13:05:09
+06.09.2005
+13:05
+// Same day comparison
+true
+false
+// Field widths
+"y yy yyy yyyy" -> "2005 05 2005 2005"
+"M MM MMMM" -> "9 09 September"
+"d dd" -> "6 06"
+"EEEE" -> "Tuesday"
+"h hh H HH K KK k kk a" -> "1 01 13 13 1 01 13 13 PM"
+"m mm s ss" -> "5 05 9 09"
+"S SS SSS SSSS SSSSS" -> "2 24 235 2350 23500"
+"y yy yyyy M MM d dd" -> "2009 09 2009 1 01 2 02"
+// Hours around midnight and noon
+"h hh H HH K KK k kk a" -> "12 12 0 00 0 00 24 24 AM"
+"h hh H HH K KK k kk a" -> "11 11 11 11 11 11 11 11 AM"
+"h hh H HH K KK k kk a" -> "12 12 12 12 0 00 12 12 PM"
+"h hh H HH K KK k kk a" -> "11 11 23 23 11 11 23 23 PM"
+// Sequences longer than supported
+"MMMMMM" -> "September"
+"dddd" -> "06"
+"EEEEEEE" -> "Tuesday"
+"aa" -> "PM"
+"hhh" -> "01"
+"mmmm" -> "05"
+// Quoted text and other characters
+"EEEE, MMMM d, yyyy 'at' h 'o''clock' a" -> "Tuesday, September 6, 2005 at 1 o'clock PM"
+"mm''ss''" -> "05'09'"
+"'yyyy' yyyy" -> "yyyy 2005"
+"HH:mm 'unterminated quote" -> "13:05 unterminated quote"
+"yyyy/MM/dd - HH:mm:ss.SSS" -> "2005/09/06 - 13:05:09.235"
+// formatUTC
+2005-09-06 22:30:15.500
+1999-12-31 23:59:59.000

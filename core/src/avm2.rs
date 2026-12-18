@@ -97,8 +97,14 @@ use self::api_version::ApiVersion;
 use self::object::WeakObject;
 use self::scope::Scope;
 
-const BROADCAST_WHITELIST: [&[u8]; 4] =
-    [b"enterFrame", b"exitFrame", b"frameConstructed", b"render"];
+const BROADCAST_WHITELIST: [&[u8]; 6] = [
+    b"activate",
+    b"deactivate",
+    b"enterFrame",
+    b"exitFrame",
+    b"frameConstructed",
+    b"render",
+];
 
 /// The state of an AVM2 interpreter.
 #[derive(Collect)]
@@ -403,6 +409,12 @@ impl<'gc> Avm2<'gc> {
             if std::ptr::eq(entry.as_ptr(), object.as_ptr()) {
                 return;
             }
+        }
+
+        // Dead entries are otherwise only removed when the event is broadcast,
+        // which may never happen for events like `activate`.
+        if bucket.len() == bucket.capacity() {
+            bucket.retain(|x| x.upgrade(context.gc_context).is_some());
         }
 
         bucket.push(object.downgrade());

@@ -277,7 +277,7 @@ impl<'gc> Stage<'gc> {
     /// This setting is currently ignored in Ruffle.
     /// Used by AVM1 `stage.quality` and AVM2 `Stage.quality` properties.
     pub fn set_quality(self, context: &mut UpdateContext<'gc>, quality: StageQuality) {
-        self.0.quality.set(quality);
+        let changed = self.0.quality.replace(quality) != quality;
         self.0.use_bitmap_downsampling.set(matches!(
             quality,
             StageQuality::Best
@@ -286,10 +286,14 @@ impl<'gc> Stage<'gc> {
                 | StageQuality::High16x16
                 | StageQuality::High16x16Linear
         ));
+        // Always forwarded, as the renderer may not have been told about the
+        // initial stage quality yet.
         context.renderer.set_quality(quality);
 
-        // Flash Player redraws right away when the quality is changed.
-        *context.needs_render = true;
+        if changed {
+            // Flash Player redraws right away when the quality is changed.
+            *context.needs_render = true;
+        }
     }
 
     pub fn stage3ds(&self) -> Ref<'_, Vec<Avm2Stage3DObject<'gc>>> {

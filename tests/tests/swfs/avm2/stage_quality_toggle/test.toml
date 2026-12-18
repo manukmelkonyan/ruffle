@@ -1,0 +1,24 @@
+num_ticks = 1
+
+[[compilers]]
+type = "Asc"
+target = "test.swf"
+class = "Test"
+scripts = ["Test.as"]
+swf_version = 43
+
+# Starts at high quality and ends the frame at low quality: no anti-aliasing.
+[subtests.high_to_low.image_comparisons."output.low"]
+
+[subtests.high_to_low.player_options]
+with_renderer = { optional = false, quality = "high" }
+
+# Starts at low quality and ends the frame at high quality: anti-aliased edges.
+# The expected image uses a 4x4 sample grid as documented for HIGH quality,
+# while Ruffle uses 4x MSAA, which differs in the 4 corner pixels.
+[subtests.low_to_high.image_comparisons."output.high"]
+tolerance = 2
+max_outliers = 12
+
+[subtests.low_to_high.player_options]
+with_renderer = { optional = false, quality = "low" }

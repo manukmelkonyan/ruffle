@@ -376,6 +376,11 @@ pub struct Player {
     input: InputManager,
 
     mouse_in_stage: bool,
+
+    /// Whether the mouse left the stage while a button was held down. Flash
+    /// only dispatches `mouseLeave` once all buttons are released.
+    mouse_leave_pending: bool,
+
     mouse_position: Point<Twips>,
 
     /// The current mouse cursor icon.
@@ -1088,14 +1093,39 @@ impl Player {
     }
 
     fn handle_focus_event(&mut self, event: PlayerEvent) -> bool {
-        if let PlayerEvent::FocusLost = event {
-            self.mutate_with_update_context(|context| {
-                let focus_tracker = context.focus_tracker;
-                focus_tracker.reset_focus(context);
-            });
-        }
+        self.mutate_with_update_context(|context| {
+            let event_name = match event {
+                PlayerEvent::FocusGained => "activate",
+                PlayerEvent::FocusLost => {
+                    let focus_tracker = context.focus_tracker;
+                    focus_tracker.reset_focus(context);
+                    "deactivate"
+                }
+                _ => return,
+            };
+
+            let event = Avm2EventObject::bare_default_event(context, event_name);
+            let dispatcher_class = context.avm2.classes().eventdispatcher;
+            Avm2::broadcast_event(context, event, dispatcher_class);
+
+            Self::run_actions(context);
+        });
 
         true
+    }
+
+    fn dispatch_mouse_leave(&mut self) {
+        self.mutate_with_update_context(|context| {
+            let stage = context.stage;
+            if stage.movie().is_action_script_3()
+                && let Some(stage_object) = stage.object2()
+            {
+                let event = Avm2EventObject::bare_default_event(context, "mouseLeave");
+                Avm2::dispatch_event(context, event, stage_object.into());
+            }
+
+            Self::run_actions(context);
+        });
     }
 
     /// Input event handling is a complicated affair, involving several different
@@ -1400,10 +1430,26 @@ impl Player {
             });
         }
 
-        if let InputEvent::MouseLeave = event
-            && self.update_mouse_state(changed_mouse_buttons, true, &mut player_event_handled)
+        if let InputEvent::MouseLeave = event {
+            if self.update_mouse_state(changed_mouse_buttons, true, &mut player_event_handled) {
+                self.needs_render = true;
+            }
+
+            if self.input.get_mouse_down_buttons().is_empty() {
+                self.dispatch_mouse_leave();
+            } else {
+                self.mouse_leave_pending = true;
+            }
+        }
+
+        if let InputEvent::MouseUp { .. } = event
+            && self.mouse_leave_pending
+            && self.input.get_mouse_down_buttons().is_empty()
         {
-            self.needs_render = true;
+            self.mouse_leave_pending = false;
+            if !self.mouse_in_stage {
+                self.dispatch_mouse_leave();
+            }
         }
 
         self.mutate_with_update_context(|context| {
@@ -3105,6 +3151,7 @@ impl PlayerBuilder {
                 // Input
                 input: InputManager::new(self.gamepad_button_mapping),
                 mouse_in_stage: true,
+                mouse_leave_pending: false,
                 mouse_position: Point::ZERO,
                 mouse_cursor: MouseCursor::Arrow,
                 mouse_cursor_needs_check: false,
