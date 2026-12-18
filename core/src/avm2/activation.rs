@@ -1797,6 +1797,14 @@ impl<'a, 'gc> Activation<'a, 'gc> {
     fn op_new_object(&mut self, num_args: u32) -> Result<(), Error<'gc>> {
         let object = ScriptObject::new_object(self.context);
 
+        // Like avmplus, size the property table for the literal up front and
+        // set the properties last to first; both are observable through the
+        // enumeration order.
+        object
+            .base()
+            .values_mut(self.gc())
+            .init_capacity(num_args as usize);
+
         for _ in 0..num_args {
             let value = self.pop_stack();
             let name = self.pop_stack();
