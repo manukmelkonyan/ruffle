@@ -32,6 +32,8 @@ mod avm2_button;
 mod bitmap;
 mod container;
 mod edit_text;
+#[cfg(feature = "flash_matrix_precision")]
+mod flash_matrix;
 mod graphic;
 mod interactive;
 mod loader_display;
@@ -522,7 +524,27 @@ impl<'gc> DisplayObjectBase<'gc> {
         self.rotation.get()
     }
 
+    /// Rebuilds the whole matrix from the rotation (in degrees), skew and scales, as Flash
+    /// does whenever one of them changes.
+    #[cfg(feature = "flash_matrix_precision")]
+    fn rebuild_flash_matrix(&self, rotation: f64, scale_x: Percent, scale_y: Percent) {
+        let unit = |scale: Percent| {
+            let unit = scale.unit();
+            if unit.is_nan() { 0.0 } else { unit }
+        };
+        let mut matrix = self.matrix.get();
+        (matrix.a, matrix.b) = flash_matrix::x_axis(rotation, unit(scale_x));
+        (matrix.c, matrix.d) =
+            flash_matrix::y_axis(rotation + self.skew.get().to_degrees(), unit(scale_y));
+        self.matrix.set(matrix);
+    }
+
     fn set_rotation(&self, degrees: Degrees) -> bool {
+        #[cfg(feature = "flash_matrix_precision")]
+        let written = f64::from(degrees);
+        #[cfg(feature = "flash_matrix_precision")]
+        let degrees = Degrees::from(flash_matrix::normalize_degrees(written));
+
         self.set_transformed_by_script(true);
         self.cache_scale_rotation();
         let changed = self.rotation.get() != degrees;
@@ -541,6 +563,14 @@ impl<'gc> DisplayObjectBase<'gc> {
             return changed;
         }
 
+        #[cfg(feature = "flash_matrix_precision")]
+        {
+            if changed {
+                self.rebuild_flash_matrix(written, self.scale_x.get(), self.scale_y.get());
+            }
+            return changed;
+        }
+        #[cfg_attr(feature = "flash_matrix_precision", allow(unreachable_code))]
         let skew = self.skew.get();
         let cos_x = f64::cos(degrees.into_radians());
         let sin_x = f64::sin(degrees.into_radians());
@@ -578,11 +608,24 @@ impl<'gc> DisplayObjectBase<'gc> {
 
         // Similarly, a rotation of `NaN` can be reported to ActionScript, but we
         // treat it as 0.0 when calculating the matrix
+        #[cfg(not(feature = "flash_matrix_precision"))]
         let mut rot = self.rotation.get().into_radians();
+        // In degrees, as stored: Flash's sine table jumps at every quarter degree, so a
+        // round trip through radians can land on the wrong side of an entry.
+        #[cfg(feature = "flash_matrix_precision")]
+        let mut rot = f64::from(self.rotation.get());
         if rot.is_nan() {
             rot = 0.0;
         }
 
+        #[cfg(feature = "flash_matrix_precision")]
+        {
+            if changed {
+                self.rebuild_flash_matrix(rot, value, self.scale_y.get());
+            }
+            return changed;
+        }
+        #[cfg_attr(feature = "flash_matrix_precision", allow(unreachable_code))]
         let cos = f64::cos(rot);
         let sin = f64::sin(rot);
         let mut matrix = self.matrix.get();
@@ -613,11 +656,24 @@ impl<'gc> DisplayObjectBase<'gc> {
 
         // Similarly, a rotation of `NaN` can be reported to ActionScript, but we
         // treat it as 0.0 when calculating the matrix
+        #[cfg(not(feature = "flash_matrix_precision"))]
         let mut rot = self.rotation.get().into_radians();
+        // In degrees, as stored: Flash's sine table jumps at every quarter degree, so a
+        // round trip through radians can land on the wrong side of an entry.
+        #[cfg(feature = "flash_matrix_precision")]
+        let mut rot = f64::from(self.rotation.get());
         if rot.is_nan() {
             rot = 0.0;
         }
 
+        #[cfg(feature = "flash_matrix_precision")]
+        {
+            if changed {
+                self.rebuild_flash_matrix(rot, self.scale_x.get(), value);
+            }
+            return changed;
+        }
+        #[cfg_attr(feature = "flash_matrix_precision", allow(unreachable_code))]
         let skew = self.skew.get();
         let cos = f64::cos(rot + skew);
         let sin = f64::sin(rot + skew);

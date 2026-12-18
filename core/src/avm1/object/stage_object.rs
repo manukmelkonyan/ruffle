@@ -487,12 +487,15 @@ fn set_rotation<'gc>(
     degrees: Value<'gc>,
 ) -> Result<(), Error<'gc>> {
     if let Some(mut degrees) = property_coerce_to_number(activation, degrees)? {
-        // Normalize into the range of [-180, 180].
-        degrees %= 360.0;
-        if degrees < -180.0 {
-            degrees += 360.0
-        } else if degrees > 180.0 {
-            degrees -= 360.0
+        // Normalize into the range of [-180, 180]. With `flash_matrix_precision` the display
+        // object does it, since Flash builds the matrix from the value as written.
+        if cfg!(not(feature = "flash_matrix_precision")) {
+            degrees %= 360.0;
+            if degrees < -180.0 {
+                degrees += 360.0
+            } else if degrees > 180.0 {
+                degrees -= 360.0
+            }
         }
         this.set_rotation(degrees.into());
     }
