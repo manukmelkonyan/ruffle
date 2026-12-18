@@ -25,6 +25,7 @@ use crate::display_object::container::{
 use crate::display_object::interactive::{
     InteractiveObject, InteractiveObjectBase, TInteractiveObject,
 };
+use crate::display_object::scaling_grid;
 use crate::display_object::{
     Avm1Button, Avm1TextFieldBinding, Avm2Button, BoundsMode, Depth, DisplayObject,
     DisplayObjectBase, DisplayObjectPtr, EditText, Graphic, HitTestOptions, MorphShape,
@@ -2682,7 +2683,13 @@ impl<'gc> TDisplayObject<'gc> for MovieClip<'gc> {
 
     fn render_self(self, context: &mut RenderContext<'_, 'gc>) {
         if let Some(drawing) = self.drawing() {
-            drawing.render(context);
+            if let Some((mapping, local_matrix)) =
+                scaling_grid::active_mapping(context, self.into(), false)
+            {
+                drawing.render_sliced(context, mapping, local_matrix);
+            } else {
+                drawing.render(context);
+            }
         }
         self.render_children(context);
     }
@@ -3536,12 +3543,12 @@ impl<'gc, 'a> MovieClipShared<'gc> {
     ) -> Result<(), Error> {
         let id = reader.read_u16()?;
         let rect = reader.read_rectangle()?;
-        if let Some(character) = self.library_mut(context).character_by_id(id) {
-            if let Character::MovieClip(clip) = character {
-                clip.set_scaling_grid(rect);
-            } else {
-                tracing::warn!("DefineScalingGrid for invalid ID {}", id);
-            }
+        match self.library_mut(context).character_by_id(id) {
+            Some(Character::MovieClip(clip)) => clip.set_scaling_grid(rect),
+            Some(Character::Avm1Button(button)) => button.set_scaling_grid(rect),
+            Some(Character::Avm2Button(button)) => button.set_scaling_grid(rect),
+            Some(_) => tracing::warn!("DefineScalingGrid for invalid ID {}", id),
+            None => {}
         }
         Ok(())
     }

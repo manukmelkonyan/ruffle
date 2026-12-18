@@ -1,6 +1,7 @@
 use crate::avm1::Object as Avm1Object;
 use crate::avm2::StageObject as Avm2StageObject;
 use crate::context::{RenderContext, UpdateContext};
+use crate::display_object::scaling_grid::{self, SlicedShapeCache, SlicedShapeKey};
 use crate::display_object::{BoundsMode, DisplayObjectBase, HitTestOptions, TDisplayObject};
 use crate::library::MovieLibrarySource;
 use crate::tag_utils::SwfMovie;
@@ -12,6 +13,7 @@ use gc_arena::{Collect, Gc, Mutation};
 use ruffle_common::utils::HasPrefixField;
 use ruffle_render::backend::ShapeHandle;
 use ruffle_render::commands::CommandHandler;
+use ruffle_render::transform::Transform;
 use std::cell::{RefCell, RefMut};
 use swf::{CharacterId, Color, Fixed8, Fixed16, Point, Rectangle, Twips};
 
@@ -35,6 +37,8 @@ pub struct MorphShapeData<'gc> {
     shared: Lock<Gc<'gc, MorphShapeShared<'gc>>>,
     /// The AVM2 representation of this MorphShape.
     object: Lock<Option<Avm2StageObject<'gc>>>,
+    #[collect(require_static)]
+    sliced_shape: SlicedShapeCache,
 }
 
 impl<'gc> MorphShape<'gc> {
@@ -50,6 +54,7 @@ impl<'gc> MorphShape<'gc> {
                 base: Default::default(),
                 shared: Lock::new(Gc::new(gc_context, shared)),
                 object: Lock::new(None),
+                sliced_shape: Default::default(),
             },
         ))
     }
@@ -75,7 +80,8 @@ impl<'gc> TDisplayObject<'gc> for MorphShape<'gc> {
             .get_morph_shape(id)
         {
             unlock!(Gc::write(context.gc(), self.0), MorphShapeData, shared)
-                .set(new_morph_shape.0.shared.get())
+                .set(new_morph_shape.0.shared.get());
+            self.0.sliced_shape.clear();
         } else {
             tracing::warn!("PlaceObject: expected morph shape at character ID {}", id);
         }
@@ -112,6 +118,36 @@ impl<'gc> TDisplayObject<'gc> for MorphShape<'gc> {
     fn render_self(self, context: &mut RenderContext<'_, 'gc>) {
         let ratio = self.ratio();
         let shared = self.0.shared.get();
+        if let Some((mapping, local_matrix)) =
+            scaling_grid::active_mapping(context, self.into(), true)
+        {
+            let transform = context.transform_stack.transform();
+            let Some(matrix) = mapping.render_matrix(transform.matrix, local_matrix) else {
+                return;
+            };
+            let library = context.library.library_for_movie(shared.movie).unwrap();
+            let frame = shared.get_frame(ratio);
+            let key = SlicedShapeKey {
+                content: ratio,
+                mapping,
+                local_matrix,
+            };
+            let handle = self.0.sliced_shape.get_or_register(
+                context.renderer,
+                &MovieLibrarySource { library },
+                key,
+                scaling_grid::tessellation_scale(&matrix),
+                || (&frame.shape).into(),
+            );
+            context.commands.render_shape(
+                handle,
+                Transform {
+                    matrix,
+                    ..transform
+                },
+            );
+            return;
+        }
         let shape_handle = shared.get_shape(context, ratio);
         context
             .commands

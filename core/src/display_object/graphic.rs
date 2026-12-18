@@ -4,6 +4,9 @@ use crate::avm2::{
     StageObject as Avm2StageObject,
 };
 use crate::context::{RenderContext, UpdateContext};
+use crate::display_object::scaling_grid::{
+    self, ScalingGridMapping, SlicedShapeCache, SlicedShapeKey,
+};
 use crate::display_object::{BoundsMode, DisplayObjectBase, HitTestOptions, TDisplayObject};
 use crate::drawing::Drawing;
 use crate::library::MovieLibrarySource;
@@ -17,6 +20,8 @@ use gc_arena::{Collect, Gc, Mutation};
 use ruffle_common::utils::HasPrefixField;
 use ruffle_render::backend::ShapeHandle;
 use ruffle_render::commands::CommandHandler;
+use ruffle_render::matrix::Matrix;
+use ruffle_render::transform::Transform;
 use std::cell::{OnceCell, RefCell, RefMut};
 use swf::{CharacterId, Point, Rectangle, Twips};
 
@@ -43,6 +48,8 @@ pub struct GraphicData<'gc> {
     /// This is lazily allocated on demand, to make `GraphicData` smaller in the common case.
     #[collect(require_static)]
     drawing: OnceCell<Box<RefCell<Drawing>>>,
+    #[collect(require_static)]
+    sliced_shape: SlicedShapeCache,
 }
 
 impl<'gc> Graphic<'gc> {
@@ -69,6 +76,7 @@ impl<'gc> Graphic<'gc> {
                 class: Lock::new(None),
                 avm2_object: Lock::new(None),
                 drawing: OnceCell::new(),
+                sliced_shape: Default::default(),
             },
         ))
     }
@@ -103,6 +111,7 @@ impl<'gc> Graphic<'gc> {
                 class: Lock::new(None),
                 avm2_object: Lock::new(None),
                 drawing: OnceCell::new(),
+                sliced_shape: Default::default(),
             },
         ))
     }
@@ -121,6 +130,54 @@ impl<'gc> Graphic<'gc> {
 
     fn set_shared(self, mc: &Mutation<'gc>, shared: Gc<'gc, GraphicShared<'gc>>) {
         unlock!(Gc::write(mc, self.0), GraphicData, shared).set(shared);
+        self.0.sliced_shape.clear();
+    }
+
+    fn render_sliced(
+        self,
+        context: &mut RenderContext<'_, 'gc>,
+        mapping: ScalingGridMapping,
+        local_matrix: Matrix,
+    ) {
+        if let Some(drawing) = self.0.drawing.get() {
+            drawing
+                .borrow()
+                .render_sliced(context, mapping, local_matrix);
+            return;
+        }
+
+        let shared = self.0.shared.get();
+        if shared.shape.shape.is_empty() {
+            return;
+        }
+
+        let transform = context.transform_stack.transform();
+        let Some(matrix) = mapping.render_matrix(transform.matrix, local_matrix) else {
+            return;
+        };
+        let library = context
+            .library
+            .library_for_movie(shared.movie)
+            .expect("Graphic's movie has a library");
+        let key = SlicedShapeKey {
+            content: 0,
+            mapping,
+            local_matrix,
+        };
+        let handle = self.0.sliced_shape.get_or_register(
+            context.renderer,
+            &MovieLibrarySource { library },
+            key,
+            scaling_grid::tessellation_scale(&matrix),
+            || (&shared.shape).into(),
+        );
+        context.commands.render_shape(
+            handle,
+            Transform {
+                matrix,
+                ..transform
+            },
+        );
     }
 
     /// Returns the best shape handle for the current scale, tessellating if necessary.
@@ -237,6 +294,13 @@ impl<'gc> TDisplayObject<'gc> for Graphic<'gc> {
     }
 
     fn render_self(self, context: &mut RenderContext<'_, 'gc>) {
+        if let Some((mapping, local_matrix)) =
+            scaling_grid::active_mapping(context, self.into(), true)
+        {
+            self.render_sliced(context, mapping, local_matrix);
+            return;
+        }
+
         if !context.is_offscreen
             && !self
                 .world_bounds(BoundsMode::Engine)

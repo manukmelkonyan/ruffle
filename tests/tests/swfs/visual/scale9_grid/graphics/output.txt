@@ -1,0 +1,4 @@
+default: null
+set: (x=1.5, y=2.25, w=10, h=20)
+cleared: null
+shape: (x=10, y=10, w=20, h=10)

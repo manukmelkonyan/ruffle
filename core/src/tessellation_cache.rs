@@ -1,7 +1,7 @@
 use ruffle_render::backend::ShapeHandle;
 
 /// The scale ratio threshold beyond which a graphic or a drawing will be retessellated.
-const RETESSELLATION_SCALE_THRESHOLD: f32 = 2.0;
+pub(crate) const RETESSELLATION_SCALE_THRESHOLD: f32 = 2.0;
 
 /// The inverse of the retessellation scale threshold
 /// Used to avoid computing the inverse repeatedly when comparing scale ratios against the threshold.

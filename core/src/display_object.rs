@@ -37,6 +37,7 @@ mod interactive;
 mod loader_display;
 mod morph_shape;
 mod movie_clip;
+pub(crate) mod scaling_grid;
 mod stage;
 mod text;
 mod text_line;
@@ -70,6 +71,7 @@ pub use text_line::TextLine;
 pub use video::Video;
 
 use self::loader_display::LoaderDisplayWeak;
+use self::scaling_grid::ScalingGridState;
 
 /// If a `DisplayObject` is marked `cacheAsBitmap` (via tag or AS),
 /// this struct keeps the information required to uphold that cache.
@@ -980,6 +982,13 @@ pub fn render_base<'gc>(
         context.transform_stack.push(&transform);
     }
 
+    let parent_scaling_grid = if this.scaling_grid().is_valid() {
+        let scaling_grid = ScalingGridState::new(this, options.apply_transform);
+        Some(std::mem::replace(&mut context.scaling_grid, scaling_grid))
+    } else {
+        None
+    };
+
     let blend_mode = this.blend_mode();
     let original_commands = if blend_mode != ExtendedBlendMode::Normal {
         Some(std::mem::take(&mut context.commands))
@@ -1105,6 +1114,7 @@ pub fn render_base<'gc>(
                 use_bitmap_cache: true,
                 stage: context.stage,
                 player_runtime: context.player_runtime,
+                scaling_grid: context.scaling_grid,
             };
             this.render_self(&mut offscreen_context);
             offscreen_context.cache_draws.push(BitmapCacheEntry {
@@ -1179,6 +1189,10 @@ pub fn render_base<'gc>(
             };
             context.commands.blend(sub_commands, render_blend_mode);
         }
+    }
+
+    if let Some(parent_scaling_grid) = parent_scaling_grid {
+        context.scaling_grid = parent_scaling_grid;
     }
 
     if options.apply_transform {
@@ -2092,7 +2106,9 @@ pub trait TDisplayObject<'gc>:
 
     #[no_dynamic]
     fn set_scaling_grid(self, rect: Rectangle<Twips>) {
-        self.base().scaling_grid.set(rect);
+        if self.base().scaling_grid.replace(rect) != rect {
+            self.invalidate_cached_bitmap();
+        }
     }
 
     #[no_dynamic]

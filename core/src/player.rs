@@ -2132,6 +2132,7 @@ impl Player {
                 use_bitmap_cache: true,
                 stage,
                 player_runtime: this.player_runtime,
+                scaling_grid: None,
             };
 
             stage.render_viewport(&mut render_context);

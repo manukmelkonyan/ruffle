@@ -2,7 +2,10 @@
 
 use crate::avm2::StageObject;
 use crate::avm2::activation::Activation;
-use crate::avm2::error::{make_error_2005, make_error_2007, make_error_2008, make_error_2078};
+use crate::avm2::error::{
+    Error2004Type, make_error_2004, make_error_2005, make_error_2007, make_error_2008,
+    make_error_2078,
+};
 use crate::avm2::filters::FilterAvm2Ext;
 use crate::avm2::function::FunctionArgs;
 use crate::avm2::globals::flash::geom::transform::color_transform_from_transform_object;
@@ -127,7 +130,6 @@ pub fn get_scale9grid<'gc>(
 ) -> Result<Value<'gc>, Error<'gc>> {
     let this = this.as_object().unwrap();
 
-    avm2_stub_getter!(activation, "flash.display.DisplayObject", "scale9Grid");
     if let Some(dobj) = this.as_display_object() {
         let rect = dobj.scaling_grid();
         return if rect.is_valid() {
@@ -148,16 +150,39 @@ pub fn set_scale9grid<'gc>(
 ) -> Result<Value<'gc>, Error<'gc>> {
     let this = this.as_object().unwrap();
 
-    avm2_stub_setter!(activation, "flash.display.DisplayObject", "scale9Grid");
     if let Some(dobj) = this.as_display_object() {
         let rect = match args.try_get_object(0) {
             None => Rectangle::default(),
-            Some(rect) => object_to_rectangle(rect),
+            Some(rect) => object_to_scaling_grid(rect)
+                .ok_or_else(|| make_error_2004(activation, Error2004Type::ArgumentError))?,
         };
         dobj.set_scaling_grid(rect);
     }
 
     Ok(Value::Undefined)
+}
+
+/// Converts a `Rectangle` to a scaling grid, keeping its twips precision.
+///
+/// Returns `None` for rectangles with a negative or non-finite size or position.
+fn object_to_scaling_grid(object: Object) -> Option<Rectangle<Twips>> {
+    let x = object.get_slot(rectangle_slots::X).as_f64();
+    let y = object.get_slot(rectangle_slots::Y).as_f64();
+    let width = object.get_slot(rectangle_slots::WIDTH).as_f64();
+    let height = object.get_slot(rectangle_slots::HEIGHT).as_f64();
+    let valid =
+        [x, y, width, height].iter().all(|v| v.is_finite()) && width >= 0.0 && height >= 0.0;
+    if !valid {
+        return None;
+    }
+
+    let to_twips = |pixels: f64| Twips::new(round_to_even(pixels * Twips::TWIPS_PER_PIXEL as f64));
+    Some(Rectangle {
+        x_min: to_twips(x),
+        y_min: to_twips(y),
+        x_max: to_twips(x + width),
+        y_max: to_twips(y + height),
+    })
 }
 
 /// Implements `scaleY`'s getter.

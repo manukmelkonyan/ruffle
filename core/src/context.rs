@@ -18,6 +18,7 @@ use crate::backend::{
 };
 use crate::config::NetworkingAccessMode;
 use crate::context_menu::ContextMenuState;
+use crate::display_object::scaling_grid::ScalingGridState;
 use crate::display_object::{
     DisplayObject, EditText, MovieClip, SoundTransform, Stage, TDisplayObject,
     TDisplayObjectContainer,
@@ -610,6 +611,9 @@ pub struct RenderContext<'a, 'gc> {
 
     /// The runtime we're emulating (Flash Player or AIR).
     pub player_runtime: PlayerRuntime,
+
+    /// The scaling grid (`scale9Grid`) of the object being rendered, if it has any effect.
+    pub scaling_grid: Option<ScalingGridState<'gc>>,
 }
 
 impl<'gc> RenderContext<'_, 'gc> {
