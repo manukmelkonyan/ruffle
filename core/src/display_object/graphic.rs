@@ -124,6 +124,17 @@ impl<'gc> Graphic<'gc> {
         self.0.drawing.get_or_init(Default::default).borrow_mut()
     }
 
+    /// The graphics API drawing, which replaces the timeline shape when present.
+    #[cfg(feature = "bitmap_draw_flash_raster")]
+    pub fn drawing(&self) -> Option<std::cell::Ref<'_, Drawing>> {
+        self.0.drawing.get().map(|drawing| drawing.borrow())
+    }
+
+    #[cfg(feature = "bitmap_draw_flash_raster")]
+    pub fn swf_shape(self) -> &'gc swf::Shape {
+        &Gc::as_ref(self.0.shared.get()).shape
+    }
+
     pub fn set_avm2_class(self, mc: &Mutation<'gc>, class: Avm2ClassObject<'gc>) {
         unlock!(Gc::write(mc, self.0), GraphicData, class).set(Some(class));
     }

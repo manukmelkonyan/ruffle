@@ -24,6 +24,8 @@ use std::cell::{Ref, RefMut};
 use swf::{BlendMode, ColorTransform, Fixed8, Rectangle, Twips};
 
 mod copy_on_cpu;
+#[cfg(feature = "bitmap_draw_flash_raster")]
+mod flash_raster;
 #[cfg(feature = "bitmap_draw_supersampling")]
 mod supersampling;
 
@@ -1392,6 +1394,17 @@ pub fn draw<'gc>(
     let mut dirty_region = PixelRegion::from(bounds);
     dirty_region.clamp(target.width(), target.height());
     if dirty_region.width() == 0 || dirty_region.height() == 0 {
+        return Ok(());
+    }
+
+    #[cfg(feature = "bitmap_draw_flash_raster")]
+    if let IBitmapDrawable::DisplayObject(object) = &source
+        && matches!(quality, StageQuality::High | StageQuality::Best)
+        && blend_mode == BlendMode::Normal
+        && clip_rect.is_none()
+        && transform.color_transform == ColorTransform::default()
+        && flash_raster::draw(context, target, *object, transform.matrix).is_some()
+    {
         return Ok(());
     }
 

@@ -374,6 +374,11 @@ impl Drawing {
         );
     }
 
+    #[cfg(feature = "bitmap_draw_flash_raster")]
+    pub fn is_empty(&self) -> bool {
+        self.is_empty
+    }
+
     pub fn self_bounds(&self, include_strokes: bool) -> Rectangle<Twips> {
         if include_strokes {
             self.shape_bounds

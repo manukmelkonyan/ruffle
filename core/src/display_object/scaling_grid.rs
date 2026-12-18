@@ -163,6 +163,22 @@ impl ScalingGridMapping {
         self.x.edge_scale.min(self.y.edge_scale)
     }
 
+    /// Maps a point of the owner's space to its parent's space, without the owner's translation
+    /// and without rounding.
+    #[cfg(feature = "bitmap_draw_flash_raster")]
+    pub(crate) fn map_exact(&self, (x, y): (f64, f64)) -> (f64, f64) {
+        (self.x.map(x), self.y.map(y))
+    }
+
+    /// The grid lines of the x and y axes, where the slices meet, in the owner's space.
+    #[cfg(feature = "bitmap_draw_flash_raster")]
+    pub(crate) fn grid_lines(&self) -> [[f64; 2]; 2] {
+        [
+            [self.x.grid_min, self.x.grid_max],
+            [self.y.grid_min, self.y.grid_max],
+        ]
+    }
+
     fn map(&self, (x, y): (f64, f64)) -> Point<Twips> {
         Point::new(
             Twips::new(self.x.map(x).round() as i32),
@@ -235,7 +251,7 @@ fn is_sliced_child(object: DisplayObject<'_>) -> bool {
 }
 
 /// The bounds of everything the grid of `owner` applies to, in its own space.
-fn sliced_content_bounds(owner: DisplayObject<'_>) -> Rectangle<Twips> {
+pub(crate) fn sliced_content_bounds(owner: DisplayObject<'_>) -> Rectangle<Twips> {
     let mut bounds = match owner {
         DisplayObject::MovieClip(_) | DisplayObject::Graphic(_) | DisplayObject::MorphShape(_) => {
             owner.self_bounds(BoundsMode::Engine)
